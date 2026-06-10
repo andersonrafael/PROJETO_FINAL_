@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Prova de Impacto — Certificação de Voluntariado on-chain</title>
+  <!-- ethers.js v6 (carregado no navegador do usuário) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.2/ethers.umd.min.js"></script>
+  <style>
+    :root {
+      --verde: #0c9b8a; --verde-escuro: #0a7d6f; --bg: #0f1115;
+      --card: #1a1d24; --linha: #2a2f3a; --txt: #e8eaed; --suave: #9aa3af;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg); color: var(--txt); line-height: 1.5;
+    }
+    header {
+      background: linear-gradient(135deg, var(--verde), var(--verde-escuro));
+      padding: 28px 20px; text-align: center;
+    }
+    header h1 { margin: 0 0 6px; font-size: 1.6rem; }
+    header p { margin: 0; opacity: .92; }
+    .container { max-width: 980px; margin: 0 auto; padding: 20px; }
+    .topo {
+      display: flex; flex-wrap: wrap; gap: 12px; align-items: center;
+      justify-content: space-between; margin-bottom: 18px;
+    }
+    .conta { font-size: .9rem; color: var(--suave); word-break: break-all; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    @media (max-width: 760px) { .grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--card); border: 1px solid var(--linha);
+      border-radius: 14px; padding: 18px;
+    }
+    .card h2 { margin: 0 0 14px; font-size: 1.1rem; }
+    label { display: block; font-size: .82rem; color: var(--suave); margin: 10px 0 4px; }
+    input, textarea {
+      width: 100%; padding: 10px 12px; border-radius: 9px;
+      border: 1px solid var(--linha); background: #0f1218; color: var(--txt);
+      font-size: .92rem;
+    }
+    textarea { resize: vertical; min-height: 58px; }
+    button {
+      cursor: pointer; border: none; border-radius: 9px; font-weight: 600;
+      padding: 11px 16px; font-size: .92rem;
+    }
+    .btn-primary { background: var(--verde); color: #fff; width: 100%; margin-top: 14px; }
+    .btn-primary:hover { background: var(--verde-escuro); }
+    .btn-ghost { background: #232732; color: var(--txt); }
+    .status {
+      margin-top: 12px; font-size: .85rem; padding: 10px 12px;
+      border-radius: 9px; display: none; word-break: break-all;
+    }
+    .status.ok { display: block; background: #11331f; color: #7fe3a3; border: 1px solid #1f5c38; }
+    .status.erro { display: block; background: #36161a; color: #ff9aa2; border: 1px solid #5c2127; }
+    .status.info { display: block; background: #14233a; color: #9ec5ff; border: 1px solid #1f3c66; }
+    .resultado { margin-top: 14px; }
+    .metricas { display: flex; gap: 14px; margin-bottom: 12px; flex-wrap: wrap; }
+    .metrica { background: #0f1218; border: 1px solid var(--linha); border-radius: 10px; padding: 12px 16px; flex: 1; min-width: 120px; }
+    .metrica .num { font-size: 1.7rem; font-weight: 700; color: var(--verde); }
+    .metrica .rot { font-size: .75rem; color: var(--suave); }
+    .acao-item { border-top: 1px solid var(--linha); padding: 10px 0; font-size: .88rem; }
+    .acao-item b { color: var(--verde); }
+    .acao-item small { color: var(--suave); display: block; margin-top: 3px; }
+    a { color: #9ec5ff; }
+    .aviso { font-size: .8rem; color: var(--suave); margin-top: 6px; }
+    code { background: #0f1218; padding: 1px 5px; border-radius: 5px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>🌱 Prova de Impacto</h1>
+    <p>Registro, validação e certificação de ações de voluntariado na blockchain</p>
+  </header>
+
+  <div class="container">
+    <div class="topo">
+      <div class="conta" id="conta">Carteira não conectada</div>
+      <button class="btn-ghost" id="btnConectar">Conectar MetaMask</button>
+    </div>
+    <div class="status" id="statusRede"></div>
+
+    <div class="grid">
+      <!-- PAINEL 1: Organização registra/valida uma ação -->
+      <div class="card">
+        <h2>📝 Registrar ação de impacto</h2>
+        <p class="aviso">Apenas organizações autorizadas conseguem registrar. O registro pela organização vale como validação on-chain.</p>
+        <label>Carteira do voluntário</label>
+        <input id="inVoluntario" placeholder="0x..." />
+        <label>Categoria</label>
+        <input id="inCategoria" placeholder="Ex: Reciclagem, Educação, Saúde" />
+        <label>Descrição da ação</label>
+        <textarea id="inDescricao" placeholder="Ex: Mutirão de limpeza no bairro X"></textarea>
+        <label>Horas</label>
+        <input id="inHoras" type="number" min="1" placeholder="Ex: 8" />
+        <label>Evidência (URL / IPFS) — opcional</label>
+        <input id="inEvidencia" placeholder="https://... ou ipfs://..." />
+        <label>Metadata do certificado (URI) — usada se atingir a meta</label>
+        <input id="inCertURI" placeholder="ipfs://... ou https://..." />
+        <button class="btn-primary" id="btnRegistrar">Registrar e validar</button>
+        <div class="status" id="statusRegistro"></div>
+      </div>
+
+      <!-- PAINEL 2: Consulta auditável do histórico do voluntário -->
+      <div class="card">
+        <h2>🔍 Consultar voluntário</h2>
+        <p class="aviso">Qualquer pessoa pode auditar o histórico e os certificados na blockchain.</p>
+        <label>Carteira do voluntário</label>
+        <input id="inConsulta" placeholder="0x..." />
+        <button class="btn-primary" id="btnConsultar">Consultar histórico</button>
+        <div class="resultado" id="resultado"></div>
+        <div class="status" id="statusConsulta"></div>
+      </div>
+    </div>
+
+    <p class="aviso" style="margin-top:18px">
+      Contrato: <code id="lblContrato">—</code> ·
+      <a id="lnkEtherscan" href="#" target="_blank" rel="noopener">ver no Etherscan (Sepolia)</a>
+    </p>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONFIGURAÇÃO — preencha após o deploy
+    // =========================================================================
+    const ENDERECO_CONTRATO = "0x8a8efd5b02f08138a772c5a01a391a2af1c8a4a9";
+    const SEPOLIA_CHAIN_ID = 11155111n; // BigInt (ethers v6)
+
+    // ABI mínima com as funções/eventos usados pelo frontend.
+    const ABI = [
+      "function registrarAcao(address voluntario, string categoria, string descricao, uint256 horas, string evidenciaURI, string certificadoURI) external",
+      "function horasTotais(address) view returns (uint256)",
+      "function certificadosEmitidos(address) view returns (uint256)",
+      "function metaHoras() view returns (uint256)",
+      "function getAcoesPorVoluntario(address) view returns (uint256[])",
+      "function getAcao(uint256 id) view returns (tuple(uint256 id, address voluntario, address organizacao, string categoria, string descricao, uint256 horas, string evidenciaURI, uint256 dataRegistro, bool validada))",
+      "function organizacaoAutorizada(address) view returns (bool)",
+      "event AcaoRegistrada(uint256 indexed id, address indexed voluntario, address indexed organizacao, string categoria, uint256 horas, string evidenciaURI, uint256 dataRegistro)",
+      "event CertificadoEmitido(uint256 indexed tokenId, address indexed voluntario, uint256 horasAcumuladas, string tokenURI)"
+    ];
+
+    let provider, signer, contrato;
+
+    const $ = (id) => document.getElementById(id);
+
+    function mostrarStatus(el, tipo, msg) {
+      el.className = "status " + tipo;
+      el.innerHTML = msg;
+    }
+
+    // Atualiza rótulos do contrato/Etherscan
+    (function initLabels() {
+      $("lblContrato").textContent = ENDERECO_CONTRATO;
+      $("lnkEtherscan").href = "https://sepolia.etherscan.io/address/" + ENDERECO_CONTRATO;
+    })();
+
+    const SEPOLIA_HEX = "0xaa36a7"; // 11155111 em hexadecimal
+
+    // Força a carteira a usar a Sepolia (resolve o problema de "rede por site").
+    async function garantirSepolia() {
+      try {
+        await window.ethereum.request({
+          method: "wallet_switchEthereumChain",
+          params: [{ chainId: SEPOLIA_HEX }]
+        });
+        return true;
+      } catch (err) {
+        if (err && err.code === 4902) {
+          // Rede ainda não cadastrada na carteira: adiciona a Sepolia.
+          try {
+            await window.ethereum.request({
+              method: "wallet_addEthereumChain",
+              params: [{
+                chainId: SEPOLIA_HEX,
+                chainName: "Sepolia Testnet",
+                nativeCurrency: { name: "SepoliaETH", symbol: "ETH", decimals: 18 },
+                rpcUrls: ["https://rpc.sepolia.org", "https://ethereum-sepolia-rpc.publicnode.com"],
+                blockExplorerUrls: ["https://sepolia.etherscan.io"]
+              }]
+            });
+            return true;
+          } catch (e2) { return false; }
+        }
+        return false;
+      }
+    }
+
+    async function conectar() {
+      if (!window.ethereum) {
+        alert("MetaMask não encontrada. Instale a extensão.");
+        return;
+      }
+
+      // Garante a Sepolia ANTES de criar o provider/contrato.
+      await garantirSepolia();
+
+      provider = new ethers.BrowserProvider(window.ethereum);
+      await provider.send("eth_requestAccounts", []);
+      signer = await provider.getSigner();
+      const conta = await signer.getAddress();
+      $("conta").textContent = "Conectado: " + conta;
+
+      const rede = await provider.getNetwork();
+      if (rede.chainId !== SEPOLIA_CHAIN_ID) {
+        mostrarStatus($("statusRede"), "erro",
+          "⚠️ Ainda na rede errada. Na MetaMask, troque a rede <b>deste site</b> para a Sepolia e reconecte.");
+      } else {
+        mostrarStatus($("statusRede"), "ok", "✅ Conectado à Sepolia Testnet.");
+      }
+
+      contrato = new ethers.Contract(ENDERECO_CONTRATO, ABI, signer);
+
+      // Avisa se a conta atual não é organização autorizada
+      try {
+        const autorizada = await contrato.organizacaoAutorizada(conta);
+        if (!autorizada) {
+          mostrarStatus($("statusRegistro"), "info",
+            "ℹ️ Esta carteira não é organização autorizada — você poderá consultar, mas não registrar.");
+        }
+      } catch (e) { /* ignora */ }
+    }
+
+    async function registrar() {
+      try {
+        if (!contrato) { await conectar(); }
+        mostrarStatus($("statusRegistro"), "info", "Enviando transação… confirme na MetaMask.");
+
+        const tx = await contrato.registrarAcao(
+          $("inVoluntario").value.trim(),
+          $("inCategoria").value.trim(),
+          $("inDescricao").value.trim(),
+          BigInt($("inHoras").value || "0"),
+          $("inEvidencia").value.trim(),
+          $("inCertURI").value.trim()
+        );
+        mostrarStatus($("statusRegistro"), "info",
+          "⏳ Transação enviada: <a target='_blank' href='https://sepolia.etherscan.io/tx/" + tx.hash + "'>" + tx.hash + "</a>");
+        const recibo = await tx.wait();
+        mostrarStatus($("statusRegistro"), "ok",
+          "✅ Ação registrada no bloco " + recibo.blockNumber + "! " +
+          "<a target='_blank' href='https://sepolia.etherscan.io/tx/" + tx.hash + "'>Ver transação</a>");
+      } catch (e) {
+        mostrarStatus($("statusRegistro"), "erro", "❌ " + (e.shortMessage || e.message));
+      }
+    }
+
+    async function consultar() {
+      try {
+        // Para apenas leitura, usamos provider público se não houver carteira conectada.
+        let leitor = contrato;
+        if (!leitor) {
+          const ro = new ethers.BrowserProvider(window.ethereum);
+          leitor = new ethers.Contract(ENDERECO_CONTRATO, ABI, ro);
+        }
+        const alvo = $("inConsulta").value.trim();
+        if (!alvo) { mostrarStatus($("statusConsulta"), "erro", "Informe um endereço."); return; }
+
+        mostrarStatus($("statusConsulta"), "info", "Consultando blockchain…");
+
+        const [horas, certs, meta, ids] = await Promise.all([
+          leitor.horasTotais(alvo),
+          leitor.certificadosEmitidos(alvo),
+          leitor.metaHoras(),
+          leitor.getAcoesPorVoluntario(alvo)
+        ]);
+
+        let html = '<div class="metricas">' +
+          '<div class="metrica"><div class="num">' + horas + '</div><div class="rot">horas validadas</div></div>' +
+          '<div class="metrica"><div class="num">' + certs + '</div><div class="rot">certificados NFT</div></div>' +
+          '<div class="metrica"><div class="num">' + meta + '</div><div class="rot">meta (h/cert.)</div></div>' +
+          '</div>';
+
+        if (ids.length === 0) {
+          html += '<p class="aviso">Nenhuma ação registrada para este endereço.</p>';
+        } else {
+          html += '<h3 style="font-size:.95rem">Histórico auditável</h3>';
+          for (const id of ids) {
+            const a = await leitor.getAcao(id);
+            const data = new Date(Number(a.dataRegistro) * 1000).toLocaleString("pt-BR");
+            html += '<div class="acao-item">' +
+              '<b>#' + a.id + ' · ' + a.categoria + '</b> — ' + a.horas + 'h' +
+              (a.validada ? ' ✅ validada' : '') +
+              '<small>' + (a.descricao || '(sem descrição)') + '</small>' +
+              '<small>Org: ' + a.organizacao + ' · ' + data + '</small>' +
+              (a.evidenciaURI ? '<small>Evidência: ' + a.evidenciaURI + '</small>' : '') +
+              '</div>';
+          }
+        }
+        $("resultado").innerHTML = html;
+        mostrarStatus($("statusConsulta"), "ok", "✅ Dados lidos diretamente da blockchain.");
+      } catch (e) {
+        mostrarStatus($("statusConsulta"), "erro", "❌ " + (e.shortMessage || e.message));
+      }
+    }
+
+    $("btnConectar").onclick = conectar;
+    $("btnRegistrar").onclick = registrar;
+    $("btnConsultar").onclick = consultar;
+
+    // Recarrega a página se o usuário trocar de rede ou de conta na MetaMask.
+    if (window.ethereum) {
+      window.ethereum.on("chainChanged", () => window.location.reload());
+      window.ethereum.on("accountsChanged", () => window.location.reload());
+    }
+  </script>
+</body>
+</html>
